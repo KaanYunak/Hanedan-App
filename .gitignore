@@ -1,0 +1,96 @@
+# Java / Maven build outputs
+target/
+dist/
+*.class
+*.jar
+*.war
+*.ear
+dependency-reduced-pom.xml
+
+# Packaged binaries and installers
+*.exe
+*.msi
+*.msix
+*.zip
+
+# Hanedan local data and SQLite sidecar files
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+data/
+.hanedan/
+local-data/
+catalog.local.*
+portfolio.local.*
+holdings.local.*
+assets.local.*
+
+# User exports, backups, and private working material
+exports/
+reports/
+backups/
+private/
+screenshots/
+captures/
+*.bak
+*.backup
+*.csv
+*.tsv
+*.xls
+*.xlsx
+
+# Secrets, credentials, and machine-local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.*
+secrets.*
+oauth*.json
+service-account*.json
+application-local.properties
+application-*.local.properties
+
+# Logs, crash dumps, and temporary files
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+*.hprof
+*.dmp
+*.dump
+*.tmp
+*.temp
+*.swp
+*~
+.cache/
+
+# IDE and editor metadata
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# Local agent / migration tool state
+.codex/
+.agents/
+.github/modernize/
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
