@@ -56,15 +56,14 @@ Uygulama; katkı ile piyasa kazancını birbirinden ayırır, aile üyelerinin p
 
 ### Kasa İşlemleri
 
-- Kasaya ekleme ve kasadan çıkarma
+- Vadeli TL dışındaki varlıklarda kasaya ekleme ve kasadan çıkarma
 - Ortak TRY kasa limitiyle, zorunlu kullanım/yön açıklamalı kişi bazlı para çekme; eksik nakdi seçilen üyeden katkısız bağlantılı kayıtlarla karşılama
 - Katkıyı değiştirmeyen atomik `Varlık Satışı → TRY` kaydı
 - Günlük vadenin satışa kadar stopaj sonrası yeni bakiyeyle bileşik yenilenmesi
 - 32 günlük tamamlanan vade faizlerinin otomatik TRY nakit kaydı
 - Üye ve varlık bazında mevcut miktar kontrolü
 - Geçmiş kaydı düzenleme ve yalnızca hatalı kayıt için silme
-- Vadeli TL işleminde miktar yerine doğrudan `Ana para (TL)` alanı
-- Vadeli TL işleminde sonuç tarihi, net faiz ve vade sonu bakiye önizlemesi
+- Eski vadeli girişleri işlem defterinde `Ana para (TL)`, sonuç tarihi ve vade sonu bakiyesiyle gösterme
 - Katkı maliyeti ile güncel piyasa değerini birbirine karıştırmayan kayıt modeli
 
 ### Aile Üyeleri
@@ -108,10 +107,10 @@ Uygulama; katkı ile piyasa kazancını birbirinden ayırır, aile üyelerinin p
 Hanedan'ın temel amacı katkı ile varlık performansını ayırmaktır.
 
 ```text
-İşlem katkısı   = miktar × işlem günündeki TL birim fiyatı
-Net katkı       = tüm eklemelerin katkısı − tüm çıkarmaların katkısı
-Güncel değer    = eldeki miktar × varlığın son TL fiyatı
-Piyasa etkisi   = toplam güncel kasa değeri − toplam net katkı
+İşlem katkısı = miktar × işlem günündeki TL birim fiyatı × katkı katsayısı
+Net katkı     = katkı etkili girişler − katkı etkili çıkışlar
+Güncel değer  = eldeki miktar × varlığın son TL fiyatı
+Piyasa etkisi = toplam güncel kasa değeri − toplam net katkı
 ```
 
 - `Kasaya Ekle`, üyenin miktarını ve net katkısını artırır.
@@ -121,7 +120,7 @@ Piyasa etkisi   = toplam güncel kasa değeri − toplam net katkı
 - `Vade Faizi`, stopaj sonrası sonucu TRY nakitte artırır; katkıyı değiştirmez.
 - Geçmiş işlem fiyatı sonradan piyasa fiyatı güncellendiğinde değişmez.
 - Aile üyesinin güncel payı, o üyeye ait elde tutulan varlıkların son fiyatlarla toplamıdır.
-- Aylık katkı yalnızca içinde bulunulan ayın ekleme eksi çıkarma hareketlerinden hesaplanır.
+- Aylık katkı yalnızca içinde bulunulan ayın katkı etkili giriş ve çıkışlarından hesaplanır; satış, nakit karşılama ve vade iç transferleri bu değeri değiştirmez.
 - Kullanılmış bir üye veya varlık silinmek yerine arşivlenir; böylece geçmiş analiz korunur.
 
 ## Vadeli TL hesabı
@@ -229,7 +228,7 @@ Uygulama kapalıyken `hanedan.db` dosyasını kopyalamak temel bir yedek oluştu
 Kök `.gitignore` aşağıdaki yerel veya hassas dosyaları engeller:
 
 - SQLite veritabanları ile `-wal`, `-shm` ve journal dosyaları
-- Yerel dışa aktarma, rapor ve yedek klasörleri
+- `output/`, `tmp/`, yerel dışa aktarma, rapor ve yedek klasörleri
 - `.env`, kimlik bilgisi, sertifika ve özel anahtar dosyaları
 - Log, hata dökümü, heap dump ve geçici dosyalar
 - IDE ayarları, derleme/paket çıktıları ve yerel geliştirme aracı kayıtları
@@ -340,15 +339,16 @@ Uygulamayı geliştirme modunda başlatın:
 1. `Aile Üyeleri` ekranından üyeleri ve renklerini oluşturun.
 2. `Varlıklar` ekranında yalnızca size özel varlık tanımlarını oluşturun.
 3. Vadeli TL kullanacaksanız vade türünü seçip bankanın güncel yıllık faiz oranını girin.
-4. `Kasa İşlemleri` ekranından üye, varlık, miktar/ana para, işlem fiyatı ve tarihiyle ilk katkıyı kaydedin.
-5. `Genel Bakış` ekranında üye/varlık dağılımını ve piyasa etkisini kontrol edin.
-6. Zaman içinde `Geçmiş Analizi` ekranından kasa büyümesini inceleyin.
+4. `Kasa İşlemleri` ekranından üye, varlık, miktar, işlem fiyatı ve tarihiyle ilk katkıyı kaydedin. Yeni vadeli para için katkıyı önce TRY nakit olarak ekleyin.
+5. Mevcut TRY nakdi vadeye bağlamak için `Vadeli Hesaplar` ekranındaki `TRY'den Vadeye Aktar` işlemini kullanın; bu iç transfer net katkıyı değiştirmez.
+6. `Genel Bakış` ekranında üye/varlık dağılımını ve piyasa etkisini kontrol edin.
+7. Zaman içinde `Geçmiş Analizi` ekranından kasa büyümesini inceleyin.
 
 Uygulama aile üyesi, varlık veya kasa hareketi eklemez. Portföyün tamamı yerel arayüzden kullanıcı tarafından oluşturulur.
 
 ## Test ve derleme
 
-Birim ve repository testleri:
+Birim, repository, muhasebe ve biçimleyici testleri (güncel pakette 25 test):
 
 ```powershell
 .\mvnw.cmd test
