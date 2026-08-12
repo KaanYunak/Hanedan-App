@@ -419,5 +419,15 @@
 .dialog-pane .content.label, .dialog-pane .label { -fx-text-fill: #b8bec7; }
 .dialog-pane .button-bar .button { -fx-background-color: #242b35; -fx-text-fill: #d4d8de; -fx-background-radius: 7; -fx-padding: 8 14; }
 .validation-error { -fx-text-fill: #df7b8d; -fx-font-size: 11px; }
+.term-result-preview {
+    -fx-background-color: rgba(214,169,84,0.09);
+    -fx-border-color: rgba(214,169,84,0.24);
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 11 13 11 13;
+    -fx-text-fill: #d8bd82;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+}
 
 .tooltip { -fx-background-color: #242a34; -fx-text-fill: #e1e4e8; }

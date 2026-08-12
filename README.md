@@ -30,6 +30,8 @@ Uygulama; katkı ile piyasa kazancını birbirinden ayırır, aile üyelerinin p
 - Üyelerin bu ayki ve toplam net katkılarını sıralı yatay grafiklerle karşılaştırma
 - Hisse, fon, nakit/döviz, vadeli TL ve değerli metal varlıklarını yönetme
 - Kasaya ekleme, kasadan çıkarma ve hatalı geçmiş kaydı düzeltme
+- Hisse, fon, döviz ve değerli metalleri satıp bedelini aynı üyenin TRY nakit bakiyesine aktarma
+- Parayı alan kişiyi loglama; çekimin tamamını onun katkısından düşme, eksik nakdi başka üyeden katkısız karşılama ve negatif katkıyı destekleme
 - İşlemleri üye, varlık, miktar/ana para, işlem anındaki TL değeri, tarih ve notla saklama
 - Güncel kasa değeri, net katkı ve piyasa etkisini ayrı gösterme
 - Kasa dağılımını aile üyesi veya varlık türü modunda inceleme
@@ -38,6 +40,7 @@ Uygulama; katkı ile piyasa kazancını birbirinden ayırır, aile üyelerinin p
 - Uygulama açılışında ve kullanıcı isteğiyle internet fiyatlarını arka planda yenileme
 - Fiyat servisi başarısız olduğunda son bilinen değeri koruma
 - Tamamen yerel SQLite veri saklama; aile ve işlem verileri için bulut hesabı gerektirmeme
+- Üst çubuktan parasal bakiyeleri ve hassas miktarları tek tıkla maskeleme
 - Banka kasası ikonlu, kendi Java çalışma ortamını içeren Windows masaüstü paketi
 - Mock aile üyesi veya mock kasa hareketi oluşturmadan boş portföyle başlama
 
@@ -54,9 +57,14 @@ Uygulama; katkı ile piyasa kazancını birbirinden ayırır, aile üyelerinin p
 ### Kasa İşlemleri
 
 - Kasaya ekleme ve kasadan çıkarma
+- Ortak TRY kasa limitiyle, zorunlu kullanım/yön açıklamalı kişi bazlı para çekme; eksik nakdi seçilen üyeden katkısız bağlantılı kayıtlarla karşılama
+- Katkıyı değiştirmeyen atomik `Varlık Satışı → TRY` kaydı
+- Günlük vadenin satışa kadar stopaj sonrası yeni bakiyeyle bileşik yenilenmesi
+- 32 günlük tamamlanan vade faizlerinin otomatik TRY nakit kaydı
 - Üye ve varlık bazında mevcut miktar kontrolü
 - Geçmiş kaydı düzenleme ve yalnızca hatalı kayıt için silme
 - Vadeli TL işleminde miktar yerine doğrudan `Ana para (TL)` alanı
+- Vadeli TL işleminde sonuç tarihi, net faiz ve vade sonu bakiye önizlemesi
 - Katkı maliyeti ile güncel piyasa değerini birbirine karıştırmayan kayıt modeli
 
 ### Aile Üyeleri
@@ -65,6 +73,16 @@ Uygulama; katkı ile piyasa kazancını birbirinden ayırır, aile üyelerinin p
 - Her üye için arayüz boyunca kullanılan sabit renk
 - Aylık katkı sıralaması ve tüm zamanlar katkı sıralaması
 - Üyenin güncel kasa payı ile net katkısının ayrı gösterimi
+
+### Vadeli Hesaplar
+
+- Faizde duran güncel tutar, ana para ve birikmiş net faizi ayrı gösterme
+- Sıradaki sonuç tarihi ile beklenen vade sonu bakiyesi
+- Günlük vadenin satılmadıkça yeni bakiyeyle otomatik yenilenmesi
+- Cuma-pazartesi günlük vadesinde üç günlük faiz ve hafta sonu işlem kilidi
+- `Vadeyi Boz / Sat → TRY` ile güncel bakiyeyi aynı kişinin TRY kasasına aktarma
+- `TRY'den Vadeye Aktar` ile satış gelirini veya mevcut nakdi yeni katkı oluşturmadan vadeye bağlama; aktarımda hem kişi bakiyesini hem ortak TRY toplamını koruma
+- Yeni vade girişlerinde zorunlu `önce TRY nakit katkısı → sonra vadeye iç transfer` akışı
 
 ### Varlıklar
 
@@ -98,6 +116,9 @@ Piyasa etkisi   = toplam güncel kasa değeri − toplam net katkı
 
 - `Kasaya Ekle`, üyenin miktarını ve net katkısını artırır.
 - `Kasadan Çıkar`, üyenin miktarını ve net katkısını azaltır.
+- `Varlık Sat`, satılan miktarı azaltıp satış bedelini aynı üyeye ait TRY nakitte artırır; net katkıyı değiştirmez.
+- `Para Çek`, ortak kasadaki toplam TRY ile sınırlıdır. Çekimin tamamı parayı alan kişinin net katkısını azaltır. Kendi TRY nakdi yetmezse seçilen başka bir üyenin nakdinden bağlantılı ve katkısız bir karşılama yapılır; karşılayan üyenin net katkısı değişmez. Nereye veya ne için çekildiğini belirten açıklama zorunludur ve İşlem Defteri'ndeki `AÇIKLAMA` sütununda gösterilir.
+- `Vade Faizi`, stopaj sonrası sonucu TRY nakitte artırır; katkıyı değiştirmez.
 - Geçmiş işlem fiyatı sonradan piyasa fiyatı güncellendiğinde değişmez.
 - Aile üyesinin güncel payı, o üyeye ait elde tutulan varlıkların son fiyatlarla toplamıdır.
 - Aylık katkı yalnızca içinde bulunulan ayın ekleme eksi çıkarma hareketlerinden hesaplanır.
@@ -107,7 +128,7 @@ Piyasa etkisi   = toplam güncel kasa değeri − toplam net katkı
 
 Vadeli TL türünde yeni bir varlık oluştururken iki vade seçeneğinden biri seçilir:
 
-- Günlük: tamamlanan her gün için faiz işler.
+- Günlük: iş günlerinde ertesi gün, cuma başlayan/yenilenen dönemde pazartesi sonuçlanır; hafta sonunu kapsayan bu dönemde üç takvim günü için faiz işler.
 - 32 Günlük: yalnızca tamamlanan 32 günlük dönemler için faiz işler. Örneğin 31. günde faiz sıfır, 70. günde faiz günü 64'tür.
 
 Yıllık faiz oranı Varlıklar ekranından yüzde olarak girilir. Örneğin yıllık `%45` için alana `45` yazılır. Yeni bir vadeli varlıkta banka oranı tahmin edilmediği için oran `%0` başlar.
@@ -115,17 +136,25 @@ Yıllık faiz oranı Varlıklar ekranından yüzde olarak girilir. Örneğin yı
 Net faiz hesabı:
 
 ```text
-Tamamlanan faiz günü = floor(geçen gün / vade günü) × vade günü
-Brüt faiz             = ana para × (yıllık faiz / 100) × tamamlanan faiz günü / 365
-Net faiz              = brüt faiz × (1 − 17,5 / 100)
-Vadeli güncel değer   = kalan ana para + net faiz
+Tamamlanan faiz günü  = floor(geçen gün / vade günü) × vade günü
+Brüt faiz              = ana para × (yıllık faiz / 100) × tamamlanan faiz günü / 365
+Net faiz               = brüt faiz × (1 − 17,5 / 100)
+Günlük güncel değer    = önceki günün net sonuç bakiyesiyle bileşik yenilenen tutar
+32 günlük güncel değer = kalan ana para
+32 günlük TRY transfer = tamamlanan ve daha önce aktarılmamış net faiz
 ```
 
 - Stopaj oranı mevcut ürün sözleşmesinde sabit `%17,5` olarak uygulanır.
-- Ana para net katkıya, stopaj sonrası faiz piyasa etkisi/kazanç alanına gider.
+- Günlük vadede stopaj sonrası faiz yeni vadeli bakiyeye eklenir ve sıradaki günlük dönemde bu bakiye üzerinden yeniden faiz işler. Cuma-pazartesi tek dönemdir; üç günlük faiz pazartesi sonucunda eklenir, cumartesi/pazar ara yenileme yapılmaz.
+- Günlük vadeye cumartesi/pazar yeni aktarım yapılamaz ve günlük vade hafta sonu bozulamaz; para pazartesi sonucuna kadar vadede kalır.
+- Günlük vadeli hesap satıldığında bileşik güncel bakiye aynı üyenin TRY nakdine aktarılır; satış net katkıyı değiştirmez.
+- Mevcut TRY bakiyesinden vadeye yapılan aktarım bir iç transferdir; TRY azalır, vadeli ana para aynı tutarda artar ve net katkı değişmez.
+- Yeni vadeli giriş Kasa İşlemleri'nden doğrudan seçilemez. Para önce TRY olarak katkıya yazılır; vade başlangıcı yalnızca Vadeli Hesaplar ekranındaki iç transferden oluşturulur. Eski kayıtlar geriye dönük olarak değiştirilmez.
+- 32 günlük vadede ana para vadeli pozisyonda kalır; tamamlanan dönemin stopaj sonrası faizi aynı üyenin TRY nakit bakiyesine piyasa etkisi/kazanç olarak gider.
 - Her yeni para yatırma işlemi kendi başlangıç tarihine sahip ayrı bir vade lotudur.
 - Para çekimleri en eski vadeli lottan başlayarak düşülür (FIFO).
-- Mevcut hesap basit faiz ve otomatik vade yenileme varsayımı kullanır; faiz ana paraya eklenerek bileşikleştirilmez.
+- Günlük hesap otomatik bileşik yenilenir; 32 günlük hesap basit faizle çalışır.
+- 32 günlük her vade sonucu kaynak yatırma kaydına bağlanır; aynı sonuç tarihi ikinci kez nakde yazılmaz.
 
 ## Özel varlık kataloğu
 
@@ -341,6 +370,13 @@ Test kapsamındaki temel sözleşmeler:
 - Mevcut miktar ve çıkarma sınırı
 - Günlük ve 32 günlük vadeli faiz
 - `%17,5` stopaj
+- Günlük vadenin bileşik yenilenmesi ve satışta TRY'ye aktarılması
+- Cuma-pazartesi günlük vadesinin üç günlük faiz ve hafta sonu kilidi
+- Satış geliri → TRY → vadeli hesap zincirinde katkısız iç transfer
+- 32 günlük vade faizinin TRY nakde tek seferlik aktarımı
+- Satışın TRY'ye dönüşmesi ve katkıyı değiştirmemesi
+- Zorunlu açıklama, parayı alan kişide negatif katkı ve eksik nakdi seçilen üyeden katkısız karşılama
+- Bağlı satış/vade defter kayıtlarının atomik saklanması
 - Boş ve özel portföy başlangıcı
 - Repository kalıcılığı ve arşivleme
 - Fiyat sağlayıcılarının yanıt ayrıştırması
@@ -422,7 +458,7 @@ Henüz tamamlanmayan başlıca alanlar:
 - CSV/PDF rapor dışa aktarma
 - Kredi taksit planı ve toplam kredi maliyeti
 - Gelecek nakit akışı, ödeme uyarıları ve kasa yeterlilik analizi
-- Vadeli hesapta bileşik faiz veya bankaya özgü vade kuralları
+- Bankaya özgü ek vade/erken bozma kuralları
 - Harici fiyat servisleri için sözleşmeli/veri lisanslı üretim entegrasyonu
 
 Ürün kabul kriterleri ve muhasebe sözleşmesi için [`REQUIREMENTS.md`](REQUIREMENTS.md) dosyasına bakın.

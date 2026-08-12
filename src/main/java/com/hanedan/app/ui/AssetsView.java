@@ -30,13 +30,16 @@ public final class AssetsView extends VBox {
         edit.setOnAction(event -> selected().ifPresent(this::editAsset));
         Button price = UiComponents.secondaryButton("₺  Fiyat / Faiz");
         price.setOnAction(event -> selected().ifPresent(this::manualPrice));
+        Button sell = UiComponents.secondaryButton("⇄  Sat → TRY");
+        sell.setOnAction(event -> selected().ifPresent(asset ->
+                LedgerActionDialogs.showSale(context, this, asset)));
         Button archive = new Button("Arşivle");
         archive.getStyleClass().add("ghost-button");
         archive.setOnAction(event -> selected().ifPresent(this::archiveAsset));
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox header = new HBox(10, heading, spacer, edit, price, archive, add);
-        header.setAlignment(Pos.BOTTOM_LEFT);
+        FlowPane actions = new FlowPane(8, 8, sell, edit, price, archive, add);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        actions.setMaxWidth(Double.MAX_VALUE);
+        VBox header = new VBox(14, heading, actions);
         configureTable();
         VBox card = UiComponents.sectionCard("Kasa Varlıkları", "Güncel fiyat, kaynak ve kasadaki toplam pozisyon", table);
         VBox.setVgrow(card, Priority.ALWAYS);
@@ -56,7 +59,7 @@ public final class AssetsView extends VBox {
         TableColumn<AssetPosition, String> type = new TableColumn<>("TÜR");
         type.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().asset().type().label()));
         TableColumn<AssetPosition, String> quantity = new TableColumn<>("MİKTAR");
-        quantity.setCellValueFactory(cell -> new ReadOnlyStringWrapper(Formatters.decimal(cell.getValue().quantity())));
+        quantity.setCellValueFactory(cell -> new ReadOnlyStringWrapper(Formatters.quantity(cell.getValue().quantity())));
         TableColumn<AssetPosition, String> currentPrice = new TableColumn<>("FİYAT / FAİZ");
         currentPrice.setCellValueFactory(cell -> {
             Asset asset = cell.getValue().asset();

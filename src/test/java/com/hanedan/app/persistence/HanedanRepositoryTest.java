@@ -76,6 +76,33 @@ class HanedanRepositoryTest {
     }
 
     @Test
+    void persistsLinkedLedgerEntriesAtomically() {
+        Database database = new Database(tempDirectory);
+        database.initialize();
+        HanedanRepository repository = new HanedanRepository(database);
+        FamilyMember member = new FamilyMember(UUID.randomUUID(), "Satış Üyesi", "#5B8DEF", true, Instant.now());
+        Asset asset = new Asset(UUID.randomUUID(), "TEST", "Test Varlığı", AssetType.STOCK, "TRY",
+                QuoteProviderType.MANUAL, "TEST", BigDecimal.TEN, BigDecimal.TEN, null, true);
+        Asset cash = new Asset(UUID.randomUUID(), "TRY", "Türk Lirası", AssetType.CASH, "TRY",
+                QuoteProviderType.MANUAL, "TRY", BigDecimal.ONE, BigDecimal.ONE, null, true);
+        repository.saveMember(member);
+        repository.saveAsset(asset);
+        repository.saveAsset(cash);
+        PortfolioTransaction sale = new PortfolioTransaction(UUID.randomUUID(), member.id(), asset.id(),
+                TransactionType.SALE_OUT, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now(), "Satış", Instant.now());
+        PortfolioTransaction cashIn = new PortfolioTransaction(UUID.randomUUID(), member.id(), cash.id(),
+                TransactionType.SALE_CASH_IN, BigDecimal.TEN, BigDecimal.ONE, LocalDate.now(),
+                "Satış bedeli", Instant.now(), sale.id());
+
+        repository.saveTransactions(List.of(sale, cashIn));
+
+        List<PortfolioTransaction> saved = repository.findTransactions();
+        assertEquals(2, saved.size());
+        assertEquals(sale.id(), saved.stream().filter(item -> item.type() == TransactionType.SALE_CASH_IN)
+                .findFirst().orElseThrow().sourceTransactionId());
+    }
+
+    @Test
     void upsertsDailyPortfolioAndAssetSnapshots() {
         Database database = new Database(tempDirectory);
         database.initialize();

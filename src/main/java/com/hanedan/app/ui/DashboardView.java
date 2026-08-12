@@ -270,7 +270,7 @@ public final class DashboardView extends VBox {
             symbol.setStyle("-fx-background-color: " + position.asset().type().color() + "22; -fx-text-fill: " + position.asset().type().color() + ";");
             Label name = new Label(position.asset().name());
             name.getStyleClass().add("row-title");
-            Label detail = new Label(Formatters.decimal(position.quantity()) + " " + position.asset().symbol());
+            Label detail = new Label(Formatters.quantity(position.quantity()) + " " + position.asset().symbol());
             detail.getStyleClass().add("row-detail");
             Label value = new Label(Formatters.money(position.currentValue()));
             value.getStyleClass().add("row-value");
@@ -297,15 +297,16 @@ public final class DashboardView extends VBox {
         context.repository().findTransactions().stream().limit(5).forEach(transaction -> {
             FamilyMember member = members.get(transaction.memberId());
             Asset asset = assets.get(transaction.assetId());
-            Label direction = new Label(transaction.type() == TransactionType.ADD ? "＋" : "−");
-            direction.getStyleClass().add(transaction.type() == TransactionType.ADD ? "transaction-add" : "transaction-remove");
+            boolean increase = transaction.type().increasesQuantity();
+            Label direction = new Label(increase ? "＋" : "−");
+            direction.getStyleClass().add(increase ? "transaction-add" : "transaction-remove");
             Label title = new Label((member == null ? "—" : member.name()) + " · " + (asset == null ? "—" : asset.symbol()));
             title.getStyleClass().add("row-title");
             Label date = new Label(Formatters.date(transaction.transactionDate()));
             date.getStyleClass().add("row-detail");
-            Label amount = new Label((transaction.type() == TransactionType.ADD ? "+" : "−") +
+            Label amount = new Label((increase ? "+" : "−") +
                     Formatters.money(transaction.quantity().multiply(transaction.unitPriceTry())));
-            amount.getStyleClass().add(transaction.type() == TransactionType.ADD ? "positive-text" : "negative-text");
+            amount.getStyleClass().add(increase ? "positive-text" : "negative-text");
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
             HBox row = new HBox(11, direction, new VBox(2, title, date), spacer, amount);

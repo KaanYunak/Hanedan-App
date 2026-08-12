@@ -66,10 +66,13 @@ public final class Database {
                         transaction_date TEXT NOT NULL,
                         note TEXT NOT NULL DEFAULT '',
                         created_at TEXT NOT NULL,
+                        source_transaction_id TEXT,
                         FOREIGN KEY (member_id) REFERENCES family_members(id),
-                        FOREIGN KEY (asset_id) REFERENCES assets(id)
+                        FOREIGN KEY (asset_id) REFERENCES assets(id),
+                        FOREIGN KEY (source_transaction_id) REFERENCES ledger_transactions(id)
                     )
                     """);
+            ensureColumn(connection, "ledger_transactions", "source_transaction_id", "TEXT");
             statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS portfolio_snapshots (
                         snapshot_date TEXT PRIMARY KEY,
@@ -88,6 +91,7 @@ public final class Database {
             statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_transaction_date ON ledger_transactions(transaction_date)");
             statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_transaction_member ON ledger_transactions(member_id)");
             statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_transaction_asset ON ledger_transactions(asset_id)");
+            statement.executeUpdate("CREATE INDEX IF NOT EXISTS idx_transaction_source ON ledger_transactions(source_transaction_id)");
             statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS app_migrations (
                         id TEXT PRIMARY KEY,

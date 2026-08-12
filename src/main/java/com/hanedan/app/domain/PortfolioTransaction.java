@@ -15,7 +15,8 @@ public record PortfolioTransaction(
         BigDecimal unitPriceTry,
         LocalDate transactionDate,
         String note,
-        Instant createdAt
+        Instant createdAt,
+        UUID sourceTransactionId
 ) {
     public PortfolioTransaction {
         Objects.requireNonNull(id, "id");
@@ -36,6 +37,12 @@ public record PortfolioTransaction(
     }
 
     public BigDecimal signedContribution() {
-        return type.apply(quantity.multiply(unitPriceTry));
+        return type.applyContribution(quantity.multiply(unitPriceTry));
+    }
+
+    public PortfolioTransaction(UUID id, UUID memberId, UUID assetId, TransactionType type,
+                                BigDecimal quantity, BigDecimal unitPriceTry, LocalDate transactionDate,
+                                String note, Instant createdAt) {
+        this(id, memberId, assetId, type, quantity, unitPriceTry, transactionDate, note, createdAt, null);
     }
 }

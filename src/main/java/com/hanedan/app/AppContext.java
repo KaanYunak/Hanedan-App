@@ -8,14 +8,17 @@ import com.hanedan.app.service.QuoteUpdateService;
 import com.hanedan.app.service.QuoteUpdateSummary;
 import javafx.beans.property.ReadOnlyLongProperty;
 import javafx.beans.property.ReadOnlyLongWrapper;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.application.Platform;
 
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public final class AppContext implements AutoCloseable {
     private final Database database;
@@ -23,9 +26,10 @@ public final class AppContext implements AutoCloseable {
     private final PortfolioService portfolioService;
     private final QuoteUpdateService quoteUpdateService;
     private final ReadOnlyLongWrapper dataVersion = new ReadOnlyLongWrapper(0);
+    private final ReadOnlyBooleanWrapper amountsHidden = new ReadOnlyBooleanWrapper(false);
     private final ReadOnlyStringWrapper quoteStatus = new ReadOnlyStringWrapper("Son kayıtlı fiyatlar");
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "hanedan-quote-updater");
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "hanedan-background-worker");
         thread.setDaemon(true);
         return thread;
     });
@@ -37,6 +41,7 @@ public final class AppContext implements AutoCloseable {
         portfolioService = new PortfolioService(repository);
         quoteUpdateService = new QuoteUpdateService(repository);
         portfolioService.captureTodaySnapshot();
+        executor.scheduleWithFixedDelay(this::settleTermInterest, 1, 1, TimeUnit.MINUTES);
     }
 
     public HanedanRepository repository() {
@@ -53,6 +58,19 @@ public final class AppContext implements AutoCloseable {
 
     public ReadOnlyLongProperty dataVersionProperty() {
         return dataVersion.getReadOnlyProperty();
+    }
+
+    public ReadOnlyBooleanProperty amountsHiddenProperty() {
+        return amountsHidden.getReadOnlyProperty();
+    }
+
+    public boolean amountsHidden() {
+        return amountsHidden.get();
+    }
+
+    public void toggleAmountsHidden() {
+        amountsHidden.set(!amountsHidden.get());
+        dataVersion.set(dataVersion.get() + 1);
     }
 
     public ReadOnlyStringProperty quoteStatusProperty() {
@@ -78,6 +96,16 @@ public final class AppContext implements AutoCloseable {
                         }
                     });
                 });
+    }
+
+    private void settleTermInterest() {
+        try {
+            if (!portfolioService.settleMaturedTermInterest(java.time.LocalDate.now())) return;
+            portfolioService.captureTodaySnapshot();
+            runOnFxThread(() -> dataVersion.set(dataVersion.get() + 1));
+        } catch (RuntimeException exception) {
+            runOnFxThread(() -> quoteStatus.set("Vade kontrolü ertelendi · kayıtlar korunuyor"));
+        }
     }
 
     private void runOnFxThread(Runnable action) {

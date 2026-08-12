@@ -164,29 +164,51 @@ public final class HanedanRepository {
     }
 
     public void saveTransaction(PortfolioTransaction transaction) {
+        saveTransactions(List.of(transaction));
+    }
+
+    public void saveTransactions(List<PortfolioTransaction> transactions) {
+        if (transactions.isEmpty()) return;
         String sql = """
                 INSERT INTO ledger_transactions(id, member_id, asset_id, transaction_type, quantity,
-                                                unit_price_try, transaction_date, note, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                unit_price_try, transaction_date, note, created_at,
+                                                source_transaction_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET member_id=excluded.member_id, asset_id=excluded.asset_id,
                     transaction_type=excluded.transaction_type, quantity=excluded.quantity,
                     unit_price_try=excluded.unit_price_try, transaction_date=excluded.transaction_date,
-                    note=excluded.note
+                    note=excluded.note, source_transaction_id=excluded.source_transaction_id
                 """;
-        try (Connection connection = database.connect(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, transaction.id().toString());
-            statement.setString(2, transaction.memberId().toString());
-            statement.setString(3, transaction.assetId().toString());
-            statement.setString(4, transaction.type().name());
-            statement.setString(5, transaction.quantity().toPlainString());
-            statement.setString(6, transaction.unitPriceTry().toPlainString());
-            statement.setString(7, transaction.transactionDate().toString());
-            statement.setString(8, transaction.note());
-            statement.setString(9, transaction.createdAt().toString());
-            statement.executeUpdate();
+        try (Connection connection = database.connect()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (PortfolioTransaction transaction : transactions) {
+                    bindTransaction(statement, transaction);
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+                connection.commit();
+            } catch (SQLException exception) {
+                connection.rollback();
+                throw exception;
+            }
         } catch (SQLException exception) {
             throw failure("Kasa işlemi kaydedilemedi.", exception);
         }
+    }
+
+    private void bindTransaction(PreparedStatement statement, PortfolioTransaction transaction) throws SQLException {
+        statement.setString(1, transaction.id().toString());
+        statement.setString(2, transaction.memberId().toString());
+        statement.setString(3, transaction.assetId().toString());
+        statement.setString(4, transaction.type().name());
+        statement.setString(5, transaction.quantity().toPlainString());
+        statement.setString(6, transaction.unitPriceTry().toPlainString());
+        statement.setString(7, transaction.transactionDate().toString());
+        statement.setString(8, transaction.note());
+        statement.setString(9, transaction.createdAt().toString());
+        statement.setString(10, transaction.sourceTransactionId() == null
+                ? null : transaction.sourceTransactionId().toString());
     }
 
     public void deleteTransaction(UUID id) {
@@ -288,11 +310,13 @@ public final class HanedanRepository {
     }
 
     private PortfolioTransaction readTransaction(ResultSet row) throws SQLException {
+        String sourceTransactionId = row.getString("source_transaction_id");
         return new PortfolioTransaction(UUID.fromString(row.getString("id")),
                 UUID.fromString(row.getString("member_id")), UUID.fromString(row.getString("asset_id")),
                 TransactionType.valueOf(row.getString("transaction_type")), decimal(row, "quantity"),
                 decimal(row, "unit_price_try"), LocalDate.parse(row.getString("transaction_date")),
-                row.getString("note"), Instant.parse(row.getString("created_at")));
+                row.getString("note"), Instant.parse(row.getString("created_at")),
+                sourceTransactionId == null ? null : UUID.fromString(sourceTransactionId));
     }
 
     private BigDecimal decimal(ResultSet row, String column) throws SQLException {

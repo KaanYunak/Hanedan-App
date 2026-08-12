@@ -19,6 +19,7 @@ public final class MainView extends BorderPane {
     private enum Page {
         DASHBOARD("Genel Bakış", "⌂"),
         TRANSACTIONS("Kasa İşlemleri", "⇄"),
+        TERM_DEPOSITS("Vadeli Hesaplar", "◷"),
         MEMBERS("Aile Üyeleri", "●"),
         ASSETS("Varlıklar", "◆"),
         HISTORY("Geçmiş Analizi", "↗"),
@@ -38,6 +39,7 @@ public final class MainView extends BorderPane {
     private final Map<Page, Button> navigation = new EnumMap<>(Page.class);
     private final Label quoteStatus = new Label();
     private final Button refreshButton = UiComponents.secondaryButton("↻  Fiyatları Güncelle");
+    private final Button amountVisibilityButton = UiComponents.secondaryButton("");
     private Page currentPage = Page.DASHBOARD;
 
     public MainView(AppContext context) {
@@ -46,6 +48,11 @@ public final class MainView extends BorderPane {
         setLeft(buildSidebar());
         setCenter(buildWorkspace());
         context.quoteStatusProperty().addListener((observable, oldValue, newValue) -> quoteStatus.setText(newValue));
+        Formatters.setAmountsHidden(context.amountsHidden());
+        context.amountsHiddenProperty().addListener((observable, oldValue, hidden) -> {
+            Formatters.setAmountsHidden(hidden);
+            updateAmountVisibilityButton();
+        });
         quoteStatus.setText(context.quoteStatusProperty().get());
         context.dataVersionProperty().addListener((observable, oldValue, newValue) -> showPage(currentPage));
         showPage(Page.DASHBOARD);
@@ -106,7 +113,9 @@ public final class MainView extends BorderPane {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         refreshButton.setOnAction(event -> refreshQuotes(true));
-        HBox topbar = new HBox(18, status, spacer, refreshButton);
+        amountVisibilityButton.setOnAction(event -> context.toggleAmountsHidden());
+        updateAmountVisibilityButton();
+        HBox topbar = new HBox(10, status, spacer, amountVisibilityButton, refreshButton);
         topbar.setAlignment(Pos.CENTER_LEFT);
         topbar.getStyleClass().add("topbar");
         topbar.setPadding(new Insets(18, 30, 18, 30));
@@ -120,6 +129,14 @@ public final class MainView extends BorderPane {
         return new VBox(topbar, scrollPane);
     }
 
+    private void updateAmountVisibilityButton() {
+        boolean hidden = context.amountsHidden();
+        amountVisibilityButton.setText(hidden ? "◉  Bakiyeleri Göster" : "◌  Bakiyeleri Gizle");
+        amountVisibilityButton.setTooltip(new Tooltip(hidden
+                ? "Tüm parasal tutarları yeniden göster"
+                : "Ekrandaki parasal tutarları maskele"));
+    }
+
     private void showPage(Page page) {
         currentPage = page;
         navigation.forEach((item, button) -> {
@@ -129,6 +146,7 @@ public final class MainView extends BorderPane {
         Node content = switch (page) {
             case DASHBOARD -> new DashboardView(context, () -> showPage(Page.TRANSACTIONS));
             case TRANSACTIONS -> new TransactionsView(context);
+            case TERM_DEPOSITS -> new TermDepositsView(context);
             case MEMBERS -> new MembersView(context);
             case ASSETS -> new AssetsView(context);
             case HISTORY -> new HistoryView(context);
